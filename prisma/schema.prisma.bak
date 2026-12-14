@@ -1,0 +1,334 @@
+// LinkScope — Prisma schema
+// Stack: Prisma ORM 7 + PostgreSQL (Neon). Next.js App Router.
+//
+// Prisma 7 note: the connection URL no longer lives in this file.
+// It is read in prisma.config.ts (datasource.url) and passed to PrismaClient
+// through the @prisma/adapter-pg driver adapter.
+//
+// Env vars:
+//   DATABASE_URL       -> pooled connection (app runtime, host contains "-pooler")
+//   DIRECT_URL         -> direct connection (prisma migrate / studio)
+//   SHADOW_DATABASE_URL-> optional, for migrate dev on a shared database
+//
+// Regenerate the client after every change:
+//   npx prisma migrate dev --name <change>
+//   npx prisma generate
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- enums
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum LinkHealth {
+  UNKNOWN
+  OK
+  REDIRECTED
+  BROKEN
+  BLOCKED
+}
+
+enum CheckMethod {
+  HEAD
+  GET
+}
+
+enum ClickSource {
+  REDIRECT
+  QR
+  API
+}
+
+enum ReportReason {
+  BROKEN
+  SPAM
+  MALWARE
+  PHISHING
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+  ACTIONED
+}
+
+enum AuditAction {
+  USER_SIGNUP
+  USER_LOGIN
+  USER_LOGIN_FAILED
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
+  LINK_CREATED
+  LINK_UPDATED
+  LINK_DELETED
+  LINK_DISABLED
+  COLLECTION_CREATED
+  COLLECTION_UPDATED
+  COLLECTION_DELETED
+  REPORT_CREATED
+  REPORT_REVIEWED
+  ADMIN_ROLE_CHANGED
+}
+
+// ---------------------------------------------------------------- identity
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique @db.VarChar(320)
+  passwordHash    String    @db.VarChar(255)
+  name            String    @db.VarChar(120)
+  role            Role      @default(USER)
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions        Session[]
+  resetTokens     PasswordResetToken[]
+  links           Link[]
+  collections     Collection[]
+  tags            Tag[]
+  notes           Note[]
+  reports         Report[]             @relation("ReportAuthor")
+  resolvedReports Report[]             @relation("ReportResolver")
+  auditLogs       AuditLog[]
+
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  // SHA-256 of the cookie value: the raw token is never stored.
+  tokenHash String   @unique @db.VarChar(64)
+  userAgent String?  @db.VarChar(512)
+  ipHash    String?  @db.VarChar(64)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+// ---------------------------------------------------------------- links
+
+model Collection {
+  id          String   @id @default(cuid())
+  ownerId     String
+  name        String   @db.VarChar(80)
+  description String?  @db.VarChar(300)
+  color       String?  @db.VarChar(9)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  links Link[]
+
+  // A user cannot have two collections with the same name.
+  @@unique([ownerId, name])
+  @@index([ownerId])
+  @@map("collections")
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  ownerId   String
+  name      String   @db.VarChar(40)
+  color     String?  @db.VarChar(9)
+  createdAt DateTime @default(now())
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  linkTags LinkTag[]
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+  @@map("tags")
+}
+
+model Link {
+  id                String     @id @default(cuid())
+  ownerId           String
+  // Public short code, unique across the whole app: /r/<slug>
+  slug              String     @unique @db.VarChar(64)
+  destinationUrl    String     @db.Text
+  title             String?    @db.VarChar(300)
+  description       String?    @db.VarChar(1000)
+  imageUrl          String?    @db.VarChar(2048)
+  faviconUrl        String?    @db.VarChar(2048)
+  domain            String?    @db.VarChar(255)
+  isActive          Boolean    @default(true)
+  passwordHash      String?    @db.VarChar(255)
+  expiresAt         DateTime?
+  // Denormalized counter so the dashboard does not COUNT(*) on every load.
+  clickCount        Int        @default(0)
+  health            LinkHealth @default(UNKNOWN)
+  lastCheckedAt     DateTime?
+  lastStatusCode    Int?
+  metadataFetchedAt DateTime?
+  collectionId      String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  deletedAt         DateTime?
+
+  owner      User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  collection Collection?   @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  tags       LinkTag[]
+  notes      Note[]
+  clicks     Click[]
+  checks     HealthCheck[]
+  reports    Report[]
+
+  // Dashboard list: newest first per user.
+  @@index([ownerId, createdAt(sort: Desc)])
+  // Filter by collection.
+  @@index([ownerId, collectionId])
+  // Health-check worker picks stale links.
+  @@index([health, lastCheckedAt])
+  // Group by domain in the UI.
+  @@index([domain])
+  @@map("links")
+}
+
+model LinkTag {
+  linkId String
+  tagId  String
+
+  link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([linkId, tagId])
+  @@index([tagId])
+  @@map("link_tags")
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  linkId    String
+  authorId  String
+  body      String   @db.VarChar(2000)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  link   Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([linkId, createdAt(sort: Desc)])
+  @@index([authorId])
+  @@map("notes")
+}
+
+// ---------------------------------------------------------------- events
+
+model Click {
+  id           BigInt      @id @default(autoincrement())
+  linkId       String
+  clickedAt    DateTime    @default(now())
+  source       ClickSource @default(REDIRECT)
+  country      String?     @db.Char(2)
+  city         String?     @db.VarChar(120)
+  region       String?     @db.VarChar(120)
+  deviceType   String?     @db.VarChar(32)
+  browser      String?     @db.VarChar(64)
+  os           String?     @db.VarChar(64)
+  referrerHost String?     @db.VarChar(255)
+  // Hashed, never raw: privacy + enough for 30-second de-duplication.
+  ipHash       String?     @db.VarChar(64)
+  uaHash       String?     @db.VarChar(64)
+  isBot        Boolean     @default(false)
+  botReason    String?     @db.VarChar(64)
+
+  link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  // The index the analytics queries actually use: per link, time ordered.
+  @@index([linkId, clickedAt(sort: Desc)])
+  // Global time series and the daily rollup job.
+  @@index([clickedAt])
+  // De-duplication lookup: same link + same visitor within the window.
+  @@index([linkId, ipHash, clickedAt])
+  @@map("clicks")
+}
+
+model HealthCheck {
+  id             BigInt      @id @default(autoincrement())
+  linkId         String
+  checkedAt      DateTime    @default(now())
+  method         CheckMethod @default(HEAD)
+  ok             Boolean
+  statusCode     Int?
+  responseTimeMs Int?
+  finalUrl       String?     @db.VarChar(2048)
+  error          String?     @db.VarChar(300)
+
+  link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([linkId, checkedAt(sort: Desc)])
+  @@index([checkedAt])
+  @@map("health_checks")
+}
+
+model Report {
+  id           String       @id @default(cuid())
+  linkId       String
+  authorId     String?
+  reason       ReportReason
+  message      String?      @db.VarChar(1000)
+  status       ReportStatus @default(OPEN)
+  createdAt    DateTime     @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  link       Link  @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  author     User? @relation("ReportAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  resolvedBy User? @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([linkId])
+  @@map("reports")
+}
+
+model AuditLog {
+  id         BigInt      @id @default(autoincrement())
+  actorId    String?
+  action     AuditAction
+  targetType String?     @db.VarChar(40)
+  targetId   String?     @db.VarChar(40)
+  metadata   Json?
+  ipHash     String?     @db.VarChar(64)
+  createdAt  DateTime    @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}

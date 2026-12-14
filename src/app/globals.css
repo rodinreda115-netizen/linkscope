@@ -1,0 +1,438 @@
+/* LinkScope design system.
+   Every colour in the app comes from the token block below, and the dark mode
+   block only redefines those same tokens. Change a value here and the whole
+   site changes with it, light and dark, without touching a single component. */
+
+:root {
+  /* brand */
+  --brand: #6b1f2e;
+  --brand-hover: #571826;
+  --brand-soft: #f2e4e6;
+  --on-brand: #fdf8f4;
+  --accent: #a8434f;
+
+  /* surfaces */
+  --surface: #f7f1e8;
+  --card: #fffdfa;
+  --line: #e3d8c9;
+  --line-strong: #cdbda9;
+
+  /* text */
+  --ink: #1c1a17;
+  --ink-soft: #6b6357;
+  --ink-faint: #8d8478;
+
+  /* feedback */
+  --danger: #a3231b;
+  --danger-soft: #fbe9e7;
+  --warn: #8a5a13;
+  --warn-soft: #fbf1de;
+  --ok: #2f6b46;
+  --ok-soft: #e8f2ec;
+
+  --radius: 10px;
+  --radius-sm: 7px;
+  --shadow: 0 1px 2px rgba(28, 26, 23, 0.05), 0 10px 28px rgba(28, 26, 23, 0.07);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+
+/* Dark mode: same variables, different values. Nothing else in the CSS changes. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand: #8c2b3e;
+    --brand-hover: #a2344a;
+    --brand-soft: #2a1a1d;
+    --on-brand: #fdf8f4;
+    --accent: #c4677a;
+
+    --surface: #141210;
+    --card: #1c1a17;
+    --line: #332e28;
+    --line-strong: #4a433a;
+
+    --ink: #f4efe7;
+    --ink-soft: #b3a99b;
+    --ink-faint: #8d8478;
+
+    --danger: #e88a80;
+    --danger-soft: #2e1a18;
+    --warn: #e0b16a;
+    --warn-soft: #2b2318;
+    --ok: #7fc49b;
+    --ok-soft: #182a20;
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--surface);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--brand);
+  text-decoration: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  a {
+    color: var(--accent);
+  }
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+
+h1 {
+  font-size: 30px;
+  letter-spacing: -0.3px;
+}
+
+h2 {
+  font-size: 20px;
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--brand-soft);
+  color: var(--brand);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  code {
+    color: var(--accent);
+  }
+}
+
+/* ---------- layout ---------- */
+
+.container {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.narrow {
+  max-width: 460px;
+}
+
+.stack {
+  display: grid;
+  gap: 14px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.page {
+  padding: 36px 0 64px;
+}
+
+/* ---------- header ---------- */
+
+.site-header {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.site-header .container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 62px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--on-brand);
+  letter-spacing: -0.2px;
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 14px;
+}
+
+.nav-links a {
+  color: rgba(253, 248, 244, 0.82);
+}
+
+.nav-links a:hover {
+  color: var(--on-brand);
+  text-decoration: none;
+}
+
+.nav-user {
+  color: rgba(253, 248, 244, 0.62);
+  font-size: 13px;
+}
+
+/* ---------- card ---------- */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow);
+}
+
+.card-title {
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+
+.card-hint {
+  color: var(--ink-soft);
+  font-size: 14px;
+  margin: 0;
+}
+
+.hero {
+  padding: 56px 0 20px;
+}
+
+.hero p {
+  color: var(--ink-soft);
+  font-size: 17px;
+  max-width: 620px;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+/* ---------- form ---------- */
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(107, 31, 46, 0.16);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.hint {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+/* ---------- button ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-primary {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.btn-primary:hover {
+  background: var(--brand-hover);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.btn-ghost:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+  text-decoration: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .btn-ghost:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* ---------- feedback ---------- */
+
+.alert {
+  border-radius: var(--radius-sm);
+  padding: 11px 13px;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  background: var(--brand-soft);
+  color: var(--ink);
+}
+
+.alert-error {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+
+@media (prefers-color-scheme: dark) {
+  .badge {
+    color: var(--accent);
+  }
+}
+
+.badge-admin {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 8px 14px;
+  font-size: 14.5px;
+}
+
+.kv dt {
+  color: var(--ink-soft);
+}
+
+.kv dd {
+  margin: 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.divider {
+  height: 1px;
+  background: var(--line);
+  border: 0;
+  margin: 18px 0;
+}
+
+table {
+  color: var(--ink);
+}
+
+.footer {
+  border-top: 1px solid var(--line);
+  padding: 18px 0 34px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
