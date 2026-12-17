@@ -1,0 +1,99 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+export function NewLinkForm() {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setPending(true);
+
+    const form = event.currentTarget;
+    const data = new FormData(form);
+
+    try {
+      const response = await fetch("/api/links", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          destinationUrl: String(data.get("destinationUrl") ?? ""),
+          title: String(data.get("title") ?? "") || null,
+          slug: String(data.get("slug") ?? "") || null,
+        }),
+      });
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as
+          | { error?: { message?: string } }
+          | null;
+        setError(body?.error?.message ?? "Could not create the link.");
+        setPending(false);
+        return;
+      }
+
+      form.reset();
+      setPending(false);
+      router.refresh();
+    } catch {
+      setError("Cannot reach the server. Try again.");
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="card" onSubmit={onSubmit} noValidate>
+      <p className="card-title">New link</p>
+      <p className="card-hint" style={{ marginBottom: 14 }}>
+        Paste a long URL. Leave the short code empty and we pick one for you.
+      </p>
+
+      {error ? (
+        <div className="alert alert-error" role="alert" style={{ marginBottom: 12 }}>
+          {error}
+        </div>
+      ) : null}
+
+      <div className="stack">
+        <div className="field">
+          <label className="label" htmlFor="destinationUrl">
+            Destination URL
+          </label>
+          <input
+            className="input"
+            id="destinationUrl"
+            name="destinationUrl"
+            type="url"
+            placeholder="https://example.com/a/long/path"
+            required
+          />
+        </div>
+
+        <div className="row" style={{ alignItems: "flex-end", gap: 12 }}>
+          <div className="field" style={{ flex: "2 1 220px" }}>
+            <label className="label" htmlFor="title">
+              Title (optional)
+            </label>
+            <input className="input" id="title" name="title" type="text" maxLength={300} />
+          </div>
+          <div className="field" style={{ flex: "1 1 140px" }}>
+            <label className="label" htmlFor="slug">
+              Short code (optional)
+            </label>
+            <input className="input" id="slug" name="slug" type="text" maxLength={32} placeholder="my-link" />
+          </div>
+        </div>
+
+        <div className="row">
+          <button className="btn btn-primary" type="submit" disabled={pending}>
+            {pending ? "Creating..." : "Create short link"}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}

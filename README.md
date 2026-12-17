@@ -100,3 +100,4 @@ again against the database.
 3. Add `DATABASE_URL`, `DIRECT_URL` and `IP_HASH_SALT` in Project → Settings → Environment Variables.
 4. Deploy. The build runs `prisma generate && next build`.
 5. Run `npx prisma db push` once against the Neon database (from your machine, with the same `.env`).
+ 
