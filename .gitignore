@@ -7,3 +7,5 @@ src/generated/
 next-env.d.ts
 *.tsbuildinfo
 .DS_Store
+.env
+.env.local

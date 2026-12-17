@@ -1,0 +1,94 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { LogoutButton } from "@/components/logout-button";
+import { getSessionUser } from "@/lib/session";
+import { prisma } from "@/lib/db";
+
+export const metadata = { title: "Dashboard — LinkScope" };
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  const user = await getSessionUser();
+  if (!user) redirect("/login?next=/dashboard");
+
+  const [linkCount, clickSum, recent] = await Promise.all([
+    prisma.link.count({ where: { ownerId: user.id, deletedAt: null } }),
+    prisma.link.aggregate({
+      where: { ownerId: user.id, deletedAt: null },
+      _sum: { clickCount: true },
+    }),
+    prisma.link.findMany({
+      where: { ownerId: user.id, deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: { slug: true, title: true, clickCount: true },
+    }),
+  ]);
+  const clickCount = clickSum._sum.clickCount ?? 0;
+
+  return (
+    <main className="container page">
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div>
+          <h1 style={{ marginBottom: 6 }}>Hello, {user.name}</h1>
+          <p className="hint">This page only renders for a valid session.</p>
+        </div>
+        <LogoutButton />
+      </div>
+
+      <div className="grid-3" style={{ marginTop: 22 }}>
+        <div className="card">
+          <p className="card-title">Your account</p>
+          <dl className="kv" style={{ marginTop: 12 }}>
+            <dt>Name</dt>
+            <dd>{user.name}</dd>
+            <dt>Email</dt>
+            <dd>{user.email}</dd>
+            <dt>Role</dt>
+            <dd>
+              <span className={user.role === "ADMIN" ? "badge badge-admin" : "badge"}>
+                {user.role}
+              </span>
+            </dd>
+          </dl>
+        </div>
+        <div className="card">
+          <p className="card-title">{linkCount}</p>
+          <p className="card-hint">
+            links · {clickCount} recorded clicks
+          </p>
+          <p style={{ marginTop: 12 }}>
+            <Link href="/dashboard/links">Manage links</Link>
+          </p>
+        </div>
+        <div className="card">
+          <p className="card-title">Newest links</p>
+          {recent.length === 0 ? (
+            <p className="card-hint">Nothing yet. Add your first short link.</p>
+          ) : (
+            <ul style={{ margin: "10px 0 0", paddingInlineStart: 18, fontSize: 14 }}>
+              {recent.map((item) => (
+                <li key={item.slug}>
+                  <code>/r/{item.slug}</code> {item.title ?? ""} · {item.clickCount} clicks
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="card">
+          <p className="card-title">Admin area</p>
+          <p className="card-hint">
+            {user.role === "ADMIN"
+              ? "You have access to the admin area."
+              : "Only accounts with the ADMIN role get in. Ask an admin to promote you."}
+          </p>
+          {user.role === "ADMIN" ? (
+            <p style={{ marginTop: 10 }}>
+              <Link href="/admin">Open admin</Link>
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,147 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getSessionUser } from "@/lib/session";
+import { listLinks } from "@/lib/links";
+import { NewLinkForm } from "@/components/new-link-form";
+import { LinkRowActions } from "@/components/link-row-actions";
+
+export const metadata = { title: "Links — LinkScope" };
+export const dynamic = "force-dynamic";
+
+export default async function LinksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; page?: string }>;
+}) {
+  const user = await getSessionUser();
+  if (!user) redirect("/login?next=/dashboard/links");
+
+  const { q, page } = await searchParams;
+  const data = await listLinks({
+    ownerId: user.id,
+    q: q ?? null,
+    page: Number(page ?? "1"),
+  });
+
+  return (
+    <main className="container page">
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div>
+          <h1 style={{ marginBottom: 6 }}>Links</h1>
+          <p className="hint">
+            {data.totalLinks} link{data.totalLinks === 1 ? "" : "s"} · {data.totalClicks} recorded click
+            {data.totalClicks === 1 ? "" : "s"}
+          </p>
+        </div>
+        <Link className="btn btn-ghost" href="/dashboard">
+          Back to dashboard
+        </Link>
+      </div>
+
+      <div style={{ marginTop: 20 }}>
+        <NewLinkForm />
+      </div>
+
+      <form method="get" action="/dashboard/links" className="row" style={{ marginTop: 20, gap: 10 }}>
+        <input
+          className="input"
+          name="q"
+          type="search"
+          defaultValue={q ?? ""}
+          placeholder="Search by title, URL, domain or short code"
+          style={{ flex: "1 1 320px" }}
+          aria-label="Search links"
+        />
+        <button className="btn btn-ghost" type="submit">
+          Search
+        </button>
+        {q ? (
+          <Link className="btn btn-ghost" href="/dashboard/links">
+            Clear
+          </Link>
+        ) : null}
+      </form>
+
+      <div className="card" style={{ marginTop: 16, padding: 0, overflow: "hidden" }}>
+        {data.links.length === 0 ? (
+          <div style={{ padding: 26 }}>
+            <p className="card-title">{q ? "No links match that search" : "No links yet"}</p>
+            <p className="card-hint">
+              {q ? "Try a different word, or clear the search." : "Add your first link above and it shows up here."}
+            </p>
+          </div>
+        ) : (
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <thead>
+              <tr style={{ textAlign: "left", color: "var(--ink-soft)", background: "var(--brand-soft)" }}>
+                <th style={{ padding: "10px 14px" }}>Short link</th>
+                <th style={{ padding: "10px 14px" }}>Destination</th>
+                <th style={{ padding: "10px 14px" }}>Clicks</th>
+                <th style={{ padding: "10px 14px" }}>Status</th>
+                <th style={{ padding: "10px 14px" }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.links.map((link) => (
+                <tr key={link.id} data-testid="link-row" data-slug={link.slug} style={{ borderTop: "1px solid var(--line)" }}>
+                  <td style={{ padding: "12px 14px", verticalAlign: "top" }}>
+                    <code style={{ fontSize: 13 }}>/r/{link.slug}</code>
+                  </td>
+                  <td style={{ padding: "12px 14px", verticalAlign: "top", maxWidth: 320 }}>
+                    <div style={{ fontWeight: 600 }}>{link.title ?? link.domain ?? "Untitled"}</div>
+                    <div style={{ color: "var(--ink-soft)", fontSize: 12.5, overflowWrap: "anywhere" }}>
+                      {link.destinationUrl}
+                    </div>
+                  </td>
+                  <td style={{ padding: "12px 14px", verticalAlign: "top" }} data-testid="click-count">
+                    {link.clickCount}
+                  </td>
+                  <td style={{ padding: "12px 14px", verticalAlign: "top" }}>
+                    <span className={link.isActive ? "badge" : "badge badge-admin"}>
+                      {link.isActive ? "Active" : "Disabled"}
+                    </span>
+                  </td>
+                  <td style={{ padding: "12px 14px", verticalAlign: "top" }}>
+                    <LinkRowActions
+                      id={link.id}
+                      slug={link.slug}
+                      title={link.title}
+                      destinationUrl={link.destinationUrl}
+                      isActive={link.isActive}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {data.pageCount > 1 ? (
+        <div className="row" style={{ marginTop: 16, justifyContent: "space-between" }}>
+          <span className="hint">
+            Page {data.page} of {data.pageCount}
+          </span>
+          <div className="row" style={{ gap: 8 }}>
+            {data.page > 1 ? (
+              <Link
+                className="btn btn-ghost"
+                href={`/dashboard/links?page=${data.page - 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+              >
+                Previous
+              </Link>
+            ) : null}
+            {data.page < data.pageCount ? (
+              <Link
+                className="btn btn-ghost"
+                href={`/dashboard/links?page=${data.page + 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+              >
+                Next
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </main>
+  );
+}

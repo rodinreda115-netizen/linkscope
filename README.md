@@ -51,12 +51,39 @@ src/
     rate-limit.ts           in-memory fixed window (per instance)
     audit.ts                audit_logs writer
     api.ts                  one JSON error shape
+    links.ts                create / list / update / soft delete
+    clicks.ts               click recording, bot filter, 30s de-duplication
+    ua.ts                   bot detection and browser/OS reading
+    slug.ts                 short code generation and reserved words
+    security/ssrf.ts        destination checks (private ranges, DNS)
     request-meta.ts         daily-salted IP hash
+  app/r/[slug]/route.ts     the redirect + click recording
+    app/dashboard/links/      link management screen
   proxy.ts                  route protection before rendering
 prisma/schema.prisma        12 models, 7 enums
 prisma.config.ts            Prisma 7 connection config (the CLI reads this)
 docs/DAY2-WALKTHROUGH.md    Arabic walkthrough: what each part does and why
 ```
+
+## Routes
+
+| Route | What it does |
+| --- | --- |
+| `GET /r/[slug]` | resolves a short link, records the click on the server, answers 307 |
+| `HEAD /r/[slug]` | same redirect, records nothing (a check is not a visit) |
+| `GET /api/links` | list + search the signed-in user's links |
+| `POST /api/links` | create a link (destination checked, slug generated or custom) |
+| `PATCH /api/links/[id]` | edit title, destination, slug, or enable/disable |
+| `DELETE /api/links/[id]` | soft delete: the row stays, the link stops resolving |
+| `/dashboard/links` | the links screen: create, search, edit, disable, delete |
+| `/api/health` | health check that touches the database |
+
+## Click recording
+
+A click is written before the redirect leaves the server. Three rules keep the numbers honest:
+`HEAD` requests are never counted, a request whose user agent looks like a bot or an HTTP client is
+stored with `isBot = true` and does not move the counter, and the same visitor (same hashed IP and
+user agent) hitting the same link twice inside 30 seconds counts once.
 
 ## Authentication, in one paragraph
 
