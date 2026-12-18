@@ -4,12 +4,14 @@ export default function HomePage() {
   return (
     <main className="container page">
       <section className="hero">
-        <span className="badge">Day 2 · auth is live</span>
+        <span className="badge">Day 5 · deployed
+
+</span>
         <h1 style={{ marginTop: 14 }}>Every link, one place, fully measured.</h1>
         <p>
-          LinkScope shortens links, reads their metadata, counts real clicks and tells you when a
-          destination stops working. This build has the project scaffold, the database layer and a
-          complete authentication flow.
+         LinkScope shortens links, counts real clicks with bot filtering and duplicate suppression, and keeps a full audit trail. Built with Next.js, Prisma and PostgreSQL, deployed on Vercel.
+
+
         </p>
         <div className="row" style={{ marginTop: 18 }}>
           <Link className="btn btn-primary" href="/register">
