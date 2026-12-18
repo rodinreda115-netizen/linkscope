@@ -16,11 +16,12 @@ type ShellUser = { name: string; email: string; role: "USER" | "ADMIN" };
 const NAV = [
   { href: "/dashboard", label: "Dashboard", Icon: IconGrid, exact: true },
   { href: "/dashboard/links", label: "Links", Icon: IconLink, exact: false },
-  { href: "/dashboard/analytics", label: "Analytics", Icon: IconChart, exact: false, soon: true },
+  { href: "/dashboard/analytics", label: "Analytics", Icon: IconChart, exact: false },
 ];
 
 function titleFor(pathname: string): string {
   if (pathname.startsWith("/dashboard/links")) return "Links";
+  if (pathname.startsWith("/dashboard/analytics")) return "Analytics";
   if (pathname.startsWith("/admin")) return "Admin";
   if (pathname.startsWith("/dashboard")) return "Dashboard";
   return "Overview";
@@ -79,17 +80,8 @@ export function AppShell({
 
         <nav className="nav" aria-label="Main">
           <div className="nav-section">Workspace</div>
-          {NAV.map(({ href, label, Icon, exact, soon }) => {
+          {NAV.map(({ href, label, Icon, exact }) => {
             const active = exact ? pathname === href : pathname.startsWith(href);
-            if (soon) {
-              return (
-                <span key={href} className="nav-item" aria-disabled="true" title="Coming on Day 4">
-                  <Icon />
-                  {label}
-                  <span className="nav-badge">Soon</span>
-                </span>
-              );
-            }
             return (
               <Link key={href} href={href} className="nav-item" aria-current={active ? "page" : undefined}>
                 <Icon />
